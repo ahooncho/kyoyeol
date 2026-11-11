@@ -75,5 +75,6 @@ python src/fetch_fonts.py   # fonts/에 본고딕·본명조 TTF를 만듭니다
 python src/render.py data/479/ledger_p2.yaml data/479/479_조판본_원본.pdf out/out.pdf --pages 2
 # 기본값이 고른 조합입니다. 다른 안: --style A, --layout aligned, --no-excerpt, --marks hl, --font IBMPlexSansKR
 ```
+확정 디자인의 기준 결과물은 `ref/확정시안_479_2면.pdf`이고, `python src/check.py`가 새로 그린 결과와 픽셀 단위로 비교합니다. 렌더러를 고친 뒤에는 반드시 돌립니다. 디자인을 일부러 바꿀 때만(사용자 컨펌 후) 기준 파일을 갈아 끼웁니다.
 `render.py`의 CSS는 MuPDF Story(insert_htmlbox)용입니다. 본문 위 형광 표시는 Highlight 주석(곱하기 합성)으로 넣어서 글자가 가려지지 않습니다.
 `anchor.py`에서 OCR 경로는 지웠습니다. `out.index.json`의 값은 장부 `items`의 0부터 센 행 번호이고, `art` 표지 행도 셈에 들어갑니다.

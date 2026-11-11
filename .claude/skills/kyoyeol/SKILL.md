@@ -13,7 +13,10 @@ description: 포항공대신문 기자 교열. 조판본 PDF와 원고(hwp/hwpx)
 ```bash
 pip install -q pymupdf pyyaml rapidfuzz fonttools olefile
 python src/fetch_fonts.py
+python src/check.py        # "같음"이 나와야 한다. "다름"이면 교열을 시작하지 말고 원인을 찾는다
 ```
+
+확정된 디자인의 기준 결과물은 `ref/확정시안_479_2면.pdf`다. `check.py`가 479호 2면을 새로 그려 이 파일과 픽셀 단위로 비교한다.
 
 ## 1. 입력 받기
 
