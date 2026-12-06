@@ -72,9 +72,18 @@ def _words_in_rects(words, rects, pad=1.5):
     return " ".join(w[4] for w in hits)
 
 
-def _column_context(words, rect, pad_x=18, pad_y=26):
-    r = pymupdf.Rect(rect.x0 - pad_x, rect.y0 - pad_y, rect.x1 + pad_x, rect.y1 + pad_y)
-    hits = [w for w in words if pymupdf.Rect(w[:4]).intersects(r)]
+def _column_context(words, rect, pad_x=18, pad_y=26, same_col=False):
+    if same_col:
+        # Restrict to the single newspaper column (~160pt wide) containing rect's center
+        cx = (rect.x0 + rect.x1) / 2
+        r = pymupdf.Rect(rect.x0 - pad_x, rect.y0 - pad_y, rect.x1 + pad_x, rect.y1 + pad_y)
+        hits = [
+            w for w in words
+            if pymupdf.Rect(w[:4]).intersects(r) and abs(((w[0] + w[2]) / 2) - cx) < 95
+        ]
+    else:
+        r = pymupdf.Rect(rect.x0 - pad_x, rect.y0 - pad_y, rect.x1 + pad_x, rect.y1 + pad_y)
+        hits = [w for w in words if pymupdf.Rect(w[:4]).intersects(r)]
     hits.sort(key=lambda w: (w[5], w[6], w[7]))
     return " ".join(w[4] for w in hits)
 
@@ -147,8 +156,9 @@ def collect_pdf(pdf_path, orig_doc, crops_dir=None, author=None):
                 quote = _words_in_rects(words, qrects, pad=1.5)
                 ctx = _column_context(words, r, pad_x=14, pad_y=20)
             else:
-                quote = ""
-                ctx = _column_context(words, r, pad_x=26, pad_y=28)
+                # Sticky notes (Text/FreeText): grab tight same-column line as quote + wider same-column context
+                quote = _column_context(words, r, pad_x=24, pad_y=8, same_col=True)
+                ctx = _column_context(words, r, pad_x=28, pad_y=26, same_col=True)
 
             items.append({
                 "source": src_name,
@@ -342,12 +352,67 @@ def collect_hwp(hwp_path, author=None):
     return items
 
 
+def collect_ledger(ledger_path, orig_doc, author="조아훈"):
+    """Convert a kyoyeol outbound ledger.yaml into unified feedback items."""
+    import sys
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from anchor import PageText
+
+    src_name = unicodedata.normalize("NFC", os.path.basename(ledger_path))
+    L = yaml.safe_load(open(ledger_path, encoding="utf-8")) or {}
+    pts = {}
+    items = []
+    for it in L.get("items", []):
+        if "at" not in it:
+            continue
+        pno = it["p"]
+        if pno not in pts:
+            pts[pno] = PageText(orig_doc[pno - 1])
+        pt = pts[pno]
+        qs = it["at"] if isinstance(it["at"], list) else [it["at"]]
+        kind = it.get("kind", "고침")
+        why = it.get("why", "")
+        if "to" in it:
+            msg = f"({kind}·{why}) {it.get('from', qs[0])} → {it['to']}" if why else f"({kind}) {it.get('from', qs[0])} → {it['to']}"
+        else:
+            msg = f"({kind}·{why}) {it.get('say', '')}" if why else f"({kind}) {it.get('say', '')}"
+        if it.get("note"):
+            msg += f" ({it['note']})"
+        for q in qs:
+            try:
+                spans = pt.find_all(q) if it.get("all") else [pt.find(q, ctx=it.get("ctx"), n=it.get("n", 1))]
+            except LookupError:
+                spans = []
+            rect = None
+            if spans:
+                rs = pt.rects(*spans[0])
+                if rs:
+                    r = pymupdf.Rect(rs[0])
+                    for rr in rs[1:]:
+                        r |= rr
+                    rect = [round(r.x0, 1), round(r.y0, 1), round(r.x1, 1), round(r.y1, 1)]
+            items.append({
+                "source": src_name,
+                "source_type": "pdf",
+                "author": author,
+                "kind": kind,
+                "page": pno,
+                "quote": str(q),
+                "context": str(it.get("ctx") or q),
+                "content": msg,
+                "rect": rect,
+            })
+    return items
+
+
 def main():
-    ap = argparse.ArgumentParser(description="다중 소스 교열(PDF/HWPX/HWP) 수집기")
+    ap = argparse.ArgumentParser(description="다중 소스 교열(PDF/HWPX/HWP/ledger.yaml) 수집기")
     ap.add_argument("--orig", required=True, help="인디자인 원본 조판본 PDF")
     ap.add_argument("--out", required=True, help="출력 feedback.yaml 경로")
     ap.add_argument("--crops-dir", default=None, help="손글씨 플래튼 PDF 크롭 PNG 저장 폴더")
     ap.add_argument("--extra-yaml", action="append", default=[], help="VLM 전사 등 추가 피드백 YAML")
+    ap.add_argument("--ledger", action="append", default=[], help="kyoyeol 장부 YAML(예: 본인 교열분 포함 시)")
+    ap.add_argument("--ledger-author", default="조아훈", help="--ledger 작성자 이름")
     ap.add_argument("inputs", nargs="+", help="기자교열 PDF 또는 부장·멘토 .hwpx/.hwp 파일들")
     args = ap.parse_args()
 
@@ -372,6 +437,11 @@ def main():
             print(f"[HWP]  {os.path.basename(path)}: {len(its)}건")
         else:
             print(f"[SKIP] 지원하지 않는 형식: {path}")
+
+    for lp in args.ledger:
+        its = collect_ledger(lp, orig_doc, author=args.ledger_author)
+        all_items.extend(its)
+        print(f"[LDGR] {os.path.basename(lp)}: {len(its)}건")
 
     for ey in args.extra_yaml:
         extra = yaml.safe_load(open(ey, encoding="utf-8")) or []

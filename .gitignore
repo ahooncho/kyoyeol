@@ -2,3 +2,4 @@ fonts/
 out/
 __pycache__/
 .cache/
+.venv/

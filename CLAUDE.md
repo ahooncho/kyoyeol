@@ -85,4 +85,5 @@ python src/render.py data/479/ledger_p2.yaml data/479/479_조판본_원본.pdf o
 
 - `src/collect.py`: PDF `Highlight`(quads 기반)·`Text` 주석 추출, `annots==0` 손글씨 플래튼 PDF 자동 드로잉 diff 크롭, `.hwpx` XML 메모 및 구 `.hwp` 바이너리 메모 추출 → `feedback.yaml`.
 - `src/align.py`: 원고 `.hwpx` 문단을 조판본 PDF에 매칭해 기사 영역(`article_bbox`)을 자동 추정하고, 해당 기사 지적만 필터링한 뒤 원고 문자 오프셋에 정렬. 겹치는 구간은 하나로 병합해 원문 그대로 `[작성자] 원문`으로 묶고, 원고에 없는 캡션·인포그래픽 지적은 제목(첫 문단) `[지면·인포그래픽]` 통합 메모로 모음 → `aligned.yaml`.
-- `src/inject_hwpx.py`: `Contents/header.xml`에서 문서별 `메모` 스타일 ID를 동적 조회해 네이티브 `MEMO` XML 주입(기존 서식·`secPr`·`linesegarray` 보존, `mimetype` 무압축 첫 엔트리 보장).
+- `src/inject_hwpx.py`: `Contents/header.xml`에서 문서별 `메모` 스타일 ID를 동적 조회해 네이티브 `MEMO` XML 주입(기존 서식·`secPr`·`linesegarray`·15개 한컴 네임스페이스 보존, `mimetype` 무압축 첫 엔트리 보장).
+- `src/hwp_to_hwpx.py` / `src/merge_all.py`: 구 `.hwp` 원고를 `ref/원고양식.hwpx` 기반 본지 양식 `.hwpx`로 자동 변환하고 폴더 내 모든 `.hwpx`/`.hwp` 원고에 일괄 메모 주입·역추출 검증.

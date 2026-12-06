@@ -89,17 +89,20 @@ python src/render.py data/480/ledger.yaml data/480/조판본.pdf out/480_교열.
 여러 기자교열 PDF(표준 주석 + 태블릿 손글씨)나 부장·멘토 교열 `.hwpx`/`.hwp`를 한 번에 모아, 내 기사 최종 원고 `.hwpx`에 네이티브 한글 메모로 주입한다.
 
 ```bash
-# 1) 다중 소스 수집 (표준 PDF 주석 + 손글씨 크롭 + .hwpx/.hwp 메모)
+# 1) 다중 소스 수집 (표준 PDF 주석 + 손글씨 크롭 + .hwpx/.hwp 메모 + 본인 ledger.yaml)
 python src/collect.py --orig data/480/480_조판본_원본.pdf --out data/480/feedback.yaml \
-    --crops-dir data/480/crops/ 기자교열_*.pdf 부장교열.hwpx
+    --crops-dir data/480/crops/ [--extra-yaml handwriting.yaml] [--ledger data/480/ledger.yaml] \
+    기자교열_*.pdf 부장교열.hwpx
 
-# 2) 내 기사 필터링 · 원고 오프셋 정렬 · 겹침 병합 (원문 그대로 보존)
+# 2) 단일 원고(.hwpx) 정렬 + 주입
 python src/align.py --manuscript 최종원고.hwpx --orig data/480/480_조판본_원본.pdf \
     --feedback data/480/feedback.yaml --out data/480/aligned.yaml
-
-# 3) 네이티브 HWPX 메모 주입 (서식·lineseg 보존, 지면·인포그래픽 지적은 제목에 통합)
 python src/inject_hwpx.py --manuscript 최종원고.hwpx --aligned data/480/aligned.yaml \
     --out 취합원고.hwpx
+
+# 3) 폴더 단위 일괄 취합 (.hwp 원고도 ref/원고양식.hwpx로 자동 변환 후 메모 주입)
+python src/merge_all.py --orig data/480/480_조판본_원본.pdf --feedback data/480/feedback.yaml \
+    --out-dir out/merged/ 최종원고_*.hwpx 최종원고_*.hwp
 ```
 
 - 겹치는 문자 구간은 한글 중첩 오류를 피하기 위해 하나로 합치고 `[작성자] 원문` 줄바꿈으로 묶는다.
