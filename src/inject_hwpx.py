@@ -27,11 +27,12 @@ def _tag_local(tag):
 
 def _register_all_namespaces(xml_bytes):
     text = xml_bytes.decode("utf-8")
-    m = re.search(r"<[^>]+>", text)
+    m = re.search(r"<[A-Za-z_][^>]*>", text)
     if not m:
-        return
+        return ""
     for prefix, uri in re.findall(r'xmlns:([A-Za-z0-9_.-]+)="([^"]+)"', m.group(0)):
         ET.register_namespace(prefix, uri)
+    return text[: m.end()]
 
 
 def _find_memo_style(header_xml_bytes):
@@ -233,7 +234,7 @@ def inject_hwpx(manuscript_path, aligned, out_path):
         all_infos = zin.infolist()
         all_data = {info.filename: zin.read(info.filename) for info in all_infos}
 
-    _register_all_namespaces(sec_bytes)
+    orig_header = _register_all_namespaces(sec_bytes)
     style_ids = _find_memo_style(hdr_bytes)
     root = ET.fromstring(sec_bytes)
 
@@ -281,7 +282,15 @@ def inject_hwpx(manuscript_path, aligned, out_path):
     for pidx, spans in para_spans.items():
         _inject_into_paragraph(top_paras[pidx], spans, style_ids, state, iso_utc)
 
-    new_sec = ET.tostring(root, encoding="utf-8", xml_declaration=True)
+    raw_sec = ET.tostring(root, encoding="utf-8").decode("utf-8")
+    # Preserve the exact original XML declaration and root <hs:sec xmlns:...> header
+    if orig_header:
+        m_root = re.search(r"<[A-Za-z_][^>]*>", raw_sec)
+        if m_root:
+            raw_sec = orig_header + raw_sec[m_root.end() :]
+    new_sec = raw_sec.encode("utf-8")
+    assert b"ns0:" not in new_sec and b"ns1:" not in new_sec, "Namespace prefix corruption detected"
+    assert new_sec.startswith(b'<?xml version="1.0"') and b"<hs:sec " in new_sec, "Invalid HWPX section header"
     # Validate XML well-formedness strictly
     minidom.parseString(new_sec)
 
