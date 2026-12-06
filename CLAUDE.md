@@ -78,3 +78,11 @@ python src/render.py data/479/ledger_p2.yaml data/479/479_조판본_원본.pdf o
 확정 디자인의 기준 결과물은 `ref/확정시안_479_2면.pdf`이고, `python src/check.py`가 새로 그린 결과와 픽셀 단위로 비교합니다. 렌더러를 고친 뒤에는 반드시 돌립니다. 디자인을 일부러 바꿀 때만(사용자 컨펌 후) 기준 파일을 갈아 끼웁니다.
 `render.py`의 CSS는 MuPDF Story(insert_htmlbox)용입니다. 본문 위 형광 표시는 Highlight 주석(곱하기 합성)으로 넣어서 글자가 가려지지 않습니다.
 `anchor.py`에서 OCR 경로는 지웠습니다. `out.index.json`의 값은 장부 `items`의 0부터 센 행 번호이고, `art` 표지 행도 셈에 들어갑니다.
+
+## 6. 인바운드 교열 취합 파이프라인 (2026-12-06 추가)
+
+타 기자 교열 PDF(표준 주석 + 태블릿 손글씨) 및 부장·멘토 `.hwpx`/`.hwp` 메모를 취합해 최종 원고 `.hwpx`에 네이티브 한글 메모(`<hp:fieldBegin type="MEMO">`)로 주입하는 3단계 모듈입니다.
+
+- `src/collect.py`: PDF `Highlight`(quads 기반)·`Text` 주석 추출, `annots==0` 손글씨 플래튼 PDF 자동 드로잉 diff 크롭, `.hwpx` XML 메모 및 구 `.hwp` 바이너리 메모 추출 → `feedback.yaml`.
+- `src/align.py`: 원고 `.hwpx` 문단을 조판본 PDF에 매칭해 기사 영역(`article_bbox`)을 자동 추정하고, 해당 기사 지적만 필터링한 뒤 원고 문자 오프셋에 정렬. 겹치는 구간은 하나로 병합해 원문 그대로 `[작성자] 원문`으로 묶고, 원고에 없는 캡션·인포그래픽 지적은 제목(첫 문단) `[지면·인포그래픽]` 통합 메모로 모음 → `aligned.yaml`.
+- `src/inject_hwpx.py`: `Contents/header.xml`에서 문서별 `메모` 스타일 ID를 동적 조회해 네이티브 `MEMO` XML 주입(기존 서식·`secPr`·`linesegarray` 보존, `mimetype` 무압축 첫 엔트리 보장).
